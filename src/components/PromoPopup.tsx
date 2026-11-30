@@ -19,6 +19,9 @@ interface PromoPopupProps {
   ctaLabel: string;
   code?: string | null;
   validTill?: string | null;
+  // Server-driven badge label (e.g. "LIMITED-TIME OFFER"). Omit/empty to hide
+  // the badge entirely — not every campaign is a time-limited offer.
+  badgeLabel?: string | null;
   onCta: () => void;
   onClose: () => void;
 }
@@ -41,6 +44,7 @@ const PromoPopup: React.FC<PromoPopupProps> = ({
   ctaLabel,
   code,
   validTill,
+  badgeLabel,
   onCta,
   onClose,
 }) => {
@@ -66,9 +70,11 @@ const PromoPopup: React.FC<PromoPopupProps> = ({
             <MaterialCommunityIcons name="close" size={22} color="#9CA3AF" />
           </TouchableOpacity>
 
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>LIMITED-TIME OFFER</Text>
-          </View>
+          {!!badgeLabel && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badgeLabel}</Text>
+            </View>
+          )}
 
           <Text style={styles.title}>{title}</Text>
 

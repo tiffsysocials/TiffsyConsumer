@@ -85,6 +85,19 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
     return new Date(y, m - 1, d).getDay() === 0;
   }, []);
 
+  // Dates where BOTH lunch and dinner are kitchen_closed (a full-day, one-off
+  // closure like a holiday) — these should behave exactly like Sundays: not
+  // selectable, with the kitchen's own closure message on tap.
+  const fullyClosedDates = useMemo(() => {
+    const out = new Map<string, string>();
+    mergedData.forEach((day, dateKey) => {
+      if (day.lunch.slotStatus === 'kitchen_closed' && day.dinner.slotStatus === 'kitchen_closed') {
+        out.set(dateKey, day.lunch.reason || day.dinner.reason || 'The kitchen is closed on this date.');
+      }
+    });
+    return out;
+  }, [mergedData]);
+
   const [selectedDate, setSelectedDate] = useState<string | null>(route.params?.scheduledDate ?? null);
   const [mergedData, setMergedData] = useState<Map<string, MergedDayData>>(new Map());
   const [isLoading, setIsLoading] = useState(true);
@@ -298,8 +311,18 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
       };
     });
 
-    // Highlight selected date (only if it's not a Sunday — Sundays stay disabled)
-    if (selectedDate && !isSunday(selectedDate)) {
+    // Override one-off full-day closures (holidays) the same way as Sundays.
+    fullyClosedDates.forEach((_reason, date) => {
+      marked[date] = {
+        disabled: true,
+        disableTouchEvent: true,
+        dots: [{ key: 'unavailable', color: '#EF4444' }],
+        marked: true,
+      };
+    });
+
+    // Highlight selected date (only if it's selectable — closed dates stay disabled)
+    if (selectedDate && !isSunday(selectedDate) && !fullyClosedDates.has(selectedDate)) {
       marked[selectedDate] = {
         ...marked[selectedDate],
         selected: true,
@@ -308,7 +331,7 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
     }
 
     return marked;
-  }, [mergedData, selectedDate, selectedSlots, sundayDates, isSunday]);
+  }, [mergedData, selectedDate, selectedSlots, sundayDates, isSunday, fullyClosedDates]);
 
   // Handle date tap
   const handleDatePress = useCallback((day: DateData) => {
@@ -316,6 +339,11 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
     // Sundays are non-serving — disableTouchEvent should block this, but guard anyway.
     if (isSunday(dateStr)) {
       showAlert('Closed on Sundays', 'We don\'t deliver on Sundays. Please pick another day.', undefined, 'warning');
+      return;
+    }
+    // One-off full-day closures (holidays) — same guard, with the kitchen's own message.
+    if (fullyClosedDates.has(dateStr)) {
+      showAlert('Kitchen Closed', fullyClosedDates.get(dateStr)!, undefined, 'warning');
       return;
     }
     setSelectedDate(dateStr);
@@ -326,7 +354,7 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
       tension: 50,
       friction: 7,
     }).start();
-  }, [panelHeight, isSunday, showAlert]);
+  }, [panelHeight, isSunday, showAlert, fullyClosedDates]);
 
   const closePanel = useCallback(() => {
     Animated.spring(panelHeight, {
@@ -845,7 +873,7 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md }}>
                   {[
                     { color: '#10B981', label: 'Auto-Order' },
-                    { color: '#EF4444', label: 'Skipped / Closed (Sun)' },
+                    { color: '#EF4444', label: 'Skipped / Closed' },
                     { color: '#3B82F6', label: 'Scheduled' },
                     { color: '#D1D5DB', label: 'Available' },
                   ].map(item => (

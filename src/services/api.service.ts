@@ -40,7 +40,17 @@ export interface PromoConfig {
   code: string | null;
   ctaTarget: string;
   validTill: string | null;
-  popup: { title: string; body: string; ctaLabel: string } | null;
+  popup: {
+    title: string;
+    body: string;
+    ctaLabel: string;
+    // Optional badge shown above the title (e.g. "LIMITED-TIME OFFER").
+    // Omit/empty for campaigns that aren't a time-limited offer.
+    badgeLabel?: string | null;
+    // Whether to show the "Valid till" line (sourced from top-level
+    // validTill, which always drives server-side expiry regardless).
+    showValidTill?: boolean;
+  } | null;
   banner: { text: string } | null;
 }
 
@@ -1765,7 +1775,7 @@ export interface ScheduledMealSlot {
   date: string;
   dayName: string;
   mealWindow: 'LUNCH' | 'DINNER';
-  status: 'available' | 'cutoff_passed' | 'auto_order_active' | 'already_scheduled' | 'already_ordered' | 'not_serviceable' | 'no_kitchen';
+  status: 'available' | 'cutoff_passed' | 'auto_order_active' | 'already_scheduled' | 'already_ordered' | 'not_serviceable' | 'no_kitchen' | 'kitchen_closed';
   reason: string | null;
 }
 

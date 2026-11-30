@@ -121,6 +121,7 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
     ctaTarget: string;
     code: string | null;
     validTill: string | null;
+    badgeLabel: string | null;
   } | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -135,7 +136,10 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
         ctaLabel: promo.popup.ctaLabel,
         ctaTarget: promo.ctaTarget,
         code: promo.code,
-        validTill: promo.validTill,
+        // validTill drives the campaign's server-side expiry regardless; the
+        // "Valid till" badge in the UI only shows when the campaign opts in.
+        validTill: promo.popup.showValidTill ? promo.validTill : null,
+        badgeLabel: promo.popup.badgeLabel || null,
       });
     });
     return () => {
@@ -2191,6 +2195,7 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
         ctaLabel={promoPopup?.ctaLabel ?? ''}
         code={promoPopup?.code ?? null}
         validTill={promoPopup?.validTill ?? null}
+        badgeLabel={promoPopup?.badgeLabel ?? null}
         onCta={() => {
           const target = promoPopup?.ctaTarget || 'MealPlans';
           setPromoPopup(null);
