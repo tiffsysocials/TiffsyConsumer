@@ -20,11 +20,13 @@ import { useNotifications } from '../../context/NotificationContext';
 import { NotificationData } from '../../context/NotificationContext';
 import { isPinnedNotification, NotificationType } from '../../constants/notificationTypes';
 import NotificationDetailModal from '../../components/NotificationDetailModal';
-import { useResponsive } from '../../hooks/useResponsive';
 import { SPACING, TOUCH_TARGETS } from '../../constants/spacing';
 import { FONT_SIZES } from '../../constants/typography';
 
 type Props = StackScreenProps<any, 'Notifications'>;
+
+// 5 December 2026, 11:59:59.999 PM IST — matches the popup campaign expiry.
+const DECEMBER_CLOSURE_END_AT = new Date('2026-12-05T18:29:59.999Z').getTime();
 
 const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
   const {
@@ -41,8 +43,6 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
     markSundayNoticeRead,
     deleteNotification,
   } = useNotifications();
-  const { isSmallDevice } = useResponsive();
-
   const [selectedNotification, setSelectedNotification] = useState<NotificationData | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
 
@@ -276,6 +276,37 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
     );
   };
 
+  // Keep the temporary December closure announcement at the top of the
+  // notification centre for the duration of the closure. This mirrors the
+  // home-screen popup but is deliberately local/non-dismissible so it cannot
+  // disappear from the list after being read or deleted.
+  const renderDecemberClosureNotice = () => (
+    <View
+      style={[
+        styles.notificationItem,
+        styles.pinnedNotification,
+        styles.closureNoticeItem,
+      ]}
+    >
+      <View style={[styles.iconContainer, styles.closureNoticeIcon]}>
+        <MaterialCommunityIcons name="silverware-fork-knife" size={24} color="#D97706" />
+      </View>
+      <View style={styles.contentContainer}>
+        <View style={styles.headerRow}>
+          <Text style={styles.title}>
+            A Little Break, We’ll Be Back Soon! 💛
+          </Text>
+        </View>
+        <Text style={styles.body}>
+          The kitchen will remain closed from 1st to 5th December. We’ll be back serving your favourite meals from 6th December. We apologise for the inconvenience and appreciate your understanding. 🍱
+        </Text>
+      </View>
+      <View style={styles.pinBadge}>
+        <Ionicons name="pin" size={12} color="#FD9E2F" />
+      </View>
+    </View>
+  );
+
   // Render pinned section header + items. The Sunday-closed notice is always shown,
   // so this section is never empty.
   const renderPinnedSection = (pinned: NotificationData[]) => {
@@ -285,6 +316,7 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
           <Ionicons name="pin" size={14} color="#FD9E2F" />
           <Text style={styles.sectionHeaderText}>Pinned</Text>
         </View>
+        {Date.now() <= DECEMBER_CLOSURE_END_AT && renderDecemberClosureNotice()}
         {renderSundayClosedNotice()}
         {pinned.map(item => (
           <View key={item._id}>
@@ -506,6 +538,13 @@ const styles = StyleSheet.create({
   sundayNoticeItem: {
     backgroundColor: '#FFF7ED',
     borderLeftColor: '#DC2626',
+  },
+  closureNoticeItem: {
+    backgroundColor: '#FFFBEB',
+    borderLeftColor: '#D97706',
+  },
+  closureNoticeIcon: {
+    backgroundColor: '#FEF3C7',
   },
   pinBadge: {
     position: 'absolute',
