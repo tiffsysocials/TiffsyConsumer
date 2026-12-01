@@ -30,58 +30,37 @@ import apiService from './api.service';
 // Only surface the restart prompt once per app session.
 let restartPromptShown = false;
 
-/**
- * Delete every downloaded bundle except the one we just installed, so a stale
- * older bundle can never linger or be served. Safe to call before restarting:
- * the currently-running JS is an in-memory copy, and the embedded APK bundle
- * always remains as the ultimate fallback.
- *
- * getBundleList/deleteBundleById are newer additions to the library, so this is
- * guarded — on an older native build it simply no-ops and the library's own
- * `maxBundleVersions` pruning still applies.
- */
-async function clearPreviousBundles(keepVersion: number): Promise<void> {
-  try {
-    if (typeof hotUpdate.getBundleList !== 'function') return;
-    const list = await hotUpdate.getBundleList();
-    for (const bundle of list || []) {
-      if (Number(bundle.version) === keepVersion) continue;
-      try {
-        await hotUpdate.deleteBundleById(bundle.id);
-      } catch {
-        // one stale bundle failing to delete must not block the restart
-      }
-    }
-  } catch (err: any) {
-    console.log('[OTA] clearing old bundles failed (non-fatal):', err?.message);
-  }
-}
-
-function promptRestartToApply(newVersion: number): void {
+// Don't delete old bundles ourselves: our zips keep index.android.bundle at the
+// root, so every version unzips to the same files/index.android.bundle and the
+// library gives them all the same id ("files"). deleteBundleById(oldId) then
+// matches the NEW bundle, clears the active path/version, and the next launch
+// falls back to the APK bundle and re-downloads — a second restart prompt.
+// The library's own `maxBundleVersions` pruning is enough.
+function promptRestartToApply(mandatory: boolean): void {
   if (restartPromptShown) return;
   restartPromptShown = true;
 
+  const restartNow = {
+    text: 'Restart now',
+    onPress: async () => {
+      try {
+        await hotUpdate.resetApp();
+      } catch (err: any) {
+        // Old native builds may not expose resetApp; the bundle still
+        // applies on the next cold start.
+        console.log('[OTA] resetApp failed (applies on next launch):', err?.message);
+      }
+    },
+  };
+
   Alert.alert(
     'Update ready',
-    "We've improved the app. Restart now to apply the latest version.",
-    [
-      // Declining is safe: the bundle is already downloaded, so it applies on
-      // the next cold start regardless — the previous silent behaviour.
-      { text: 'Later', style: 'cancel' },
-      {
-        text: 'Restart now',
-        onPress: async () => {
-          await clearPreviousBundles(newVersion);
-          try {
-            await hotUpdate.resetApp();
-          } catch (err: any) {
-            // Old native builds may not expose resetApp; the bundle still
-            // applies on the next cold start.
-            console.log('[OTA] resetApp failed (applies on next launch):', err?.message);
-          }
-        },
-      },
-    ],
+    mandatory
+      ? 'An important update is ready. Restart now to continue using the app.'
+      : "We've improved the app. Restart now to apply the latest version.",
+    // Declining is safe: the bundle is already downloaded, so it applies on
+    // the next cold start regardless — the previous silent behaviour.
+    mandatory ? [restartNow] : [{ text: 'Later', style: 'cancel' }, restartNow],
     { cancelable: false },
   );
 }
@@ -109,7 +88,7 @@ export async function checkForOtaUpdate(): Promise<void> {
     await hotUpdate.downloadBundleUri(ReactNativeBlobUtil, m.downloadUrl, newVersion, {
       updateSuccess: () => {
         console.log('[OTA] bundle downloaded; prompting restart to apply');
-        promptRestartToApply(newVersion);
+        promptRestartToApply(m.mandatory === true);
       },
       updateFail: (msg?: string | Error) => console.log('[OTA] update failed:', msg),
       // We apply it ourselves via the prompt so the user gets it immediately
