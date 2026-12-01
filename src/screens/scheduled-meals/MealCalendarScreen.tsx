@@ -85,6 +85,16 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
     return new Date(y, m - 1, d).getDay() === 0;
   }, []);
 
+  const [selectedDate, setSelectedDate] = useState<string | null>(route.params?.scheduledDate ?? null);
+  const [mergedData, setMergedData] = useState<Map<string, MergedDayData>>(new Map());
+  const [isLoading, setIsLoading] = useState(true);
+  const [isActionLoading, setIsActionLoading] = useState(false);
+  const [panelHeight] = useState(new Animated.Value(0));
+  const [currentAddressId, setCurrentAddressId] = useState<string | null>(null);
+  const [showAddressPicker, setShowAddressPicker] = useState(false);
+  // Multi-select state for bulk scheduling
+  const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
+
   // Dates where BOTH lunch and dinner are kitchen_closed (a full-day, one-off
   // closure like a holiday) — these should behave exactly like Sundays: not
   // selectable, with the kitchen's own closure message on tap.
@@ -97,16 +107,6 @@ const MealCalendarScreen: React.FC<Props> = ({ navigation, route }) => {
     });
     return out;
   }, [mergedData]);
-
-  const [selectedDate, setSelectedDate] = useState<string | null>(route.params?.scheduledDate ?? null);
-  const [mergedData, setMergedData] = useState<Map<string, MergedDayData>>(new Map());
-  const [isLoading, setIsLoading] = useState(true);
-  const [isActionLoading, setIsActionLoading] = useState(false);
-  const [panelHeight] = useState(new Animated.Value(0));
-  const [currentAddressId, setCurrentAddressId] = useState<string | null>(null);
-  const [showAddressPicker, setShowAddressPicker] = useState(false);
-  // Multi-select state for bulk scheduling
-  const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
   // Key format: "2026-02-24_LUNCH", "2026-02-24_DINNER"
 
   // Partial-skip quantity picker (multi-thali setups). Holds the meal window +
