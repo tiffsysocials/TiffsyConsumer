@@ -102,4 +102,3 @@ test-apks/
 # OTA bundle build output (regenerated per release)
 ota-build/
 ota-build-ios/
-config.bat
